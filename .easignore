@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+build/
+android/.gradle/
+android/app/build/
+*.zip
+*.apk
+*.aab
+*.log
+*.tmp
+.git/
+/sdcard/
+/tmp/
+backup/
+libbox-arm64-v8a.so
+libbox-armeabi-v7a.so

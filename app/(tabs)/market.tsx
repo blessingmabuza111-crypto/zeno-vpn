@@ -1,0 +1,38 @@
+import { Ionicons } from "@expo/vector-icons";
+import React, { useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionButton, Eyebrow, SectionTitle, ZenoCard } from "@/components/zeno-ui";
+import { ZenoScreen } from "@/components/zeno-screen";
+import { useZeno } from "@/lib/zeno/provider";
+import { Zeno } from "@/lib/zeno/theme";
+
+const PANEL_API = "https://zenopanel-idqakoaq.manus.space";
+const DEALS = [
+  ["LITE R10", "R10", 7], ["LITE R18", "R18", 14], ["LITE R25", "R25", 20], ["LITE R35", "R35", 25], ["LITE R50", "R50", 30],
+  ["PREMIUM R15", "R15", 7], ["PREMIUM R25", "R25", 14], ["PREMIUM R45", "R45", 20], ["PREMIUM R55", "R55", 25], ["PREMIUM R70", "R70", 30],
+] as const;
+const RECIPIENTS = ["ZENO: +27 76 162 6580", "Spongey / Friend: +27 62 190 3529"];
+
+export default function MarketScreen() {
+  const { deviceId } = useZeno();
+  const [selected, setSelected] = useState<(typeof DEALS)[number] | null>(null);
+  const [step, setStep] = useState(1); const [method, setMethod] = useState("Airtime"); const [name, setName] = useState(""); const [code, setCode] = useState(""); const [recipient, setRecipient] = useState(RECIPIENTS[0]); const [phone, setPhone] = useState(""); const [notice, setNotice] = useState("");
+  function open(deal: (typeof DEALS)[number]) { setSelected(deal); setStep(1); setNotice(""); setCode(""); }
+  function close() { setSelected(null); setNotice(""); }
+  function next() {
+    if (step === 2 && (!name.trim() || !code.trim() || (method === "Airtime" && !/^(\*\d{2,4}\*[\d*#]+|\d{8,})$/.test(code.replace(/\s/g, ""))))) { setNotice("Enter your name and a valid airtime USSD or voucher code."); return; }
+    if (step < 4) { setNotice(""); setStep(step + 1); }
+  }
+  async function submit() {
+    if (!selected || !deviceId || !/^\+?\d{9,15}$/.test(phone.replace(/[\s-]/g, ""))) { setNotice("Enter a valid customer phone number."); return; }
+    setNotice("Order sent — verifying payment...");
+    try {
+      const response = await fetch(`${PANEL_API}/api/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, code, paymentMethod: method, recipientNumber: recipient, deviceId, phone, dealName: selected[0], price: Number(selected[1].replace("R", "").trim()), days: selected[2] }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Order was rejected");
+      setNotice(`${data.message || "Order sent — verifying payment..."} Your Device ID is locked to this order.`);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Order could not be sent."); }
+  }
+  return <ZenoScreen><SectionTitle kicker="MARKET / 03" title="Deals & access" detail="Choose a plan and submit a secure order." /><ZenoCard style={styles.marketCard}><Text style={styles.dealTitle}>『ᴛᴇʟᴋᴏᴍ x ᴍᴛɴ』</Text><Text style={styles.dealSub}>ONLINE ORDER / AUTO-TRIAL FULFILLMENT</Text>{DEALS.map((deal, index) => <View key={deal[0]}>{index === 5 ? <Text style={styles.premium}>━━━[ᴘʀᴇᴍɪᴜᴍ]━━━</Text> : null}<View style={styles.dealRow}><View style={styles.dealLeft}><Text style={styles.price}>{deal[1]}</Text><Text style={styles.arrow}>➜</Text><Text style={styles.days}>{deal[2]} DAYS</Text></View><ActionButton label="BUY" variant="ghost" onPress={() => open(deal)} style={styles.buyButton} /></View></View>)}<View style={styles.connected}><Ionicons name="globe-outline" color={Zeno.green} size={17} /><Text style={styles.connectedText}>[ 𝗦𝗧𝗔𝗬 𝗖𝗢𝗡𝗡𝗘𝗖𝗧𝗘𝗗 ]</Text></View></ZenoCard><Text style={styles.footer}>Z.S VPN 1.0.0</Text><Modal visible={Boolean(selected)} transparent animationType="slide" onRequestClose={close}><View style={styles.backdrop}><View style={styles.modal}><View style={styles.modalHead}><View><Eyebrow>ORDER · STEP {step}/4</Eyebrow><Text style={styles.modalTitle}>{selected?.[0]}</Text></View><Pressable onPress={close}><Ionicons name="close" size={23} color={Zeno.muted} /></Pressable></View>{step === 1 ? <><Text style={styles.modalCopy}>Choose payment method.</Text>{["Airtime", "1Voucher", "OTT Voucher"].map((item) => <ActionButton key={item} label={item} variant={method === item ? "primary" : "secondary"} onPress={() => { setMethod(item); setStep(2); }} />)}</> : null}{step === 2 ? <><Field label="NAME" value={name} onChangeText={setName} placeholder="Customer name" /><Field label="CODE / USSD" value={code} onChangeText={setCode} placeholder="Enter airtime USSD / voucher code" /><ActionButton label="Continue" onPress={next} /></> : null}{step === 3 ? <><Text style={styles.modalCopy}>Select the recipient number you are sending/buying to.</Text>{RECIPIENTS.map((item) => <ActionButton key={item} label={item} variant={recipient === item ? "primary" : "secondary"} onPress={() => setRecipient(item)} />)}<ActionButton label="Continue" onPress={next} /></> : null}{step === 4 ? <><Field label="DEVICE ID" value={deviceId} onChangeText={() => undefined} /><Field label="YOUR PHONE NUMBER" value={phone} onChangeText={setPhone} placeholder="+27..." keyboardType="phone-pad" /><ActionButton label="Send order" onPress={() => void submit()} /></> : null}{notice ? <Text style={notice.startsWith("Order sent") ? styles.notice : styles.error}>{notice}</Text> : null}</View></View></Modal></ZenoScreen>;
+}
+function Field({ label, value, onChangeText, placeholder, keyboardType }: { label: string; value: string; onChangeText: (v: string) => void; placeholder?: string; keyboardType?: "phone-pad" }) { return <View style={styles.field}><Eyebrow>{label}</Eyebrow><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={Zeno.muted} keyboardType={keyboardType} style={styles.input} /></View>; }
+const styles = StyleSheet.create({ marketCard: { paddingVertical: 18 }, dealTitle: { color: Zeno.text, fontSize: 18, fontWeight: "900" }, dealSub: { color: Zeno.muted, fontSize: 9, letterSpacing: 1.1, marginTop: 5, marginBottom: 12 }, dealRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: Zeno.line, paddingVertical: 9 }, dealLeft: { flexDirection: "row", alignItems: "center", gap: 8 }, price: { color: Zeno.green, fontSize: 17, fontWeight: "900", minWidth: 42 }, arrow: { color: Zeno.muted, fontSize: 15 }, days: { color: Zeno.text, fontSize: 13, fontWeight: "800" }, premium: { color: Zeno.cyan, fontSize: 12, letterSpacing: 1.3, textAlign: "center", paddingVertical: 13 }, buyButton: { minHeight: 32, paddingHorizontal: 11 }, connected: { borderTopWidth: 1, borderTopColor: Zeno.line, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 7, paddingTop: 17, marginTop: 5 }, connectedText: { color: Zeno.green, fontWeight: "900", fontSize: 12 }, footer: { color: Zeno.muted, fontSize: 10, textAlign: "center", marginTop: 8 }, backdrop: { flex: 1, backgroundColor: "#000000AA", justifyContent: "flex-end" }, modal: { backgroundColor: Zeno.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, gap: 13, borderTopWidth: 1, borderColor: Zeno.line }, modalHead: { flexDirection: "row", justifyContent: "space-between" }, modalTitle: { color: Zeno.text, fontSize: 24, fontWeight: "900", marginTop: 4 }, modalCopy: { color: Zeno.muted, lineHeight: 19 }, field: { gap: 6 }, input: { backgroundColor: Zeno.panel, borderColor: Zeno.line, borderWidth: 1, borderRadius: 10, color: Zeno.text, minHeight: 42, paddingHorizontal: 12, paddingVertical: 9 }, notice: { color: Zeno.green, fontSize: 12, lineHeight: 17 }, error: { color: Zeno.coral, fontSize: 12, lineHeight: 17 } });
