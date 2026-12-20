@@ -215,3 +215,10 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Disable old split-part reassembly task because full libbox.aar already exists in src/main/libs
+tasks.configureEach { t ->
+    if (t.name == "reassembleLibboxAar") {
+        t.enabled = false
+    }
+}
